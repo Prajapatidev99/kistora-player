@@ -1,0 +1,69 @@
+appId: com.kistora.player
+productName: Kistora
+copyright: Copyright © 2026 Kistora
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+  - node_modules/sql.js/dist/**/*
+extraResources:
+  - from: node_modules/sql.js/dist/sql-wasm.wasm
+    to: sqljs/sql-wasm.wasm
+  # Modular native engine slot: drop portable LGPL/GPL ffmpeg, mpv, or ImageMagick builds into resources/native/
+  # before running electron-builder if distributing a self-contained installer.
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Kistora-Setup-${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Kistora
+  uninstallDisplayName: Kistora
+  deleteAppDataOnUninstall: false
+fileAssociations:
+  - ext: mp4
+    name: MP4 Video
+    role: Viewer
+  - ext: mov
+    name: QuickTime / iPhone Video
+    role: Viewer
+  - ext: mkv
+    name: Matroska Video
+    role: Viewer
+  - ext: avi
+    name: AVI Video
+    role: Viewer
+  - ext: webm
+    name: WebM Video
+    role: Viewer
+  - ext: heic
+    name: HEIC Image
+    role: Viewer
+  - ext: heif
+    name: HEIF Image
+    role: Viewer
+  - ext: dng
+    name: DNG / Apple ProRAW Image
+    role: Viewer
+  - ext: flac
+    name: FLAC Lossless Audio
+    role: Viewer
+  - ext: m4a
+    name: M4A / ALAC Audio
+    role: Viewer
+  - ext: wav
+    name: WAV Audio
+    role: Viewer
+  - ext: mp3
+    name: MP3 Audio
+    role: Viewer
