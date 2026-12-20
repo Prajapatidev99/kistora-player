@@ -5,6 +5,10 @@
   "main": "dist-electron/main/index.js",
   "author": "Kistora Team",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Prajapatidev99/kistora-player.git"
+  },
   "scripts": {
     "dev": "vite",
     "build:renderer": "vite build",

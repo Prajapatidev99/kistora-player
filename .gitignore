@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-electron/
+release/
+out/
+
+# Generated test media (recreate with npm run test:media:generate)
+test-media/
+
+# Local databases & caches
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+cache/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment / secrets
+.env
+.env.*
+*.pem
+*.pfx
+*.key
+
+# Editor folders
+.vscode/
+.idea/
+
+# Optional local native binaries slot
+resources/native/*
+!resources/native/.gitkeep
