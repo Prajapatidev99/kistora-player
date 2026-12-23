@@ -303,6 +303,14 @@ export class LocalDatabase {
     this.run('UPDATE library SET last_opened_at = NULL, last_position = 0');
   }
 
+  public clearAllData(): void {
+    this.run('DELETE FROM playlist_items');
+    this.run('DELETE FROM playlists');
+    this.run('DELETE FROM watched_folders');
+    this.run('DELETE FROM library');
+    this.persistSync();
+  }
+
   // Playlists
   public getPlaylists(): Playlist[] {
     const rows = this.queryAll<Record<string, unknown>>(`

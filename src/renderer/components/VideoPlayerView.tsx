@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  Bookmark,
   Camera,
   ChevronLeft,
   ChevronRight,
@@ -15,19 +16,21 @@ import {
   RotateCw,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Sparkles,
   Subtitles,
   Volume2,
   VolumeX,
   Plus,
 } from 'lucide-react';
-import type { MediaInfo, PlaybackState } from '../../shared/types';
+import type { AudioEqPreset, MediaInfo, PlaybackState, SubtitleStyleSettings } from '../../shared/types';
 import { fileBaseName, formatResolutionLabel, formatTime } from '../utils/format';
 
 interface VideoPlayerViewProps {
   mediaInfo: MediaInfo | null;
   state: PlaybackState;
   seekStepSeconds: number;
+  subStyle: SubtitleStyleSettings;
   showDiagnostics: boolean;
   onToggleDiagnostics: () => void;
   onToggleFullscreen: () => void;
@@ -37,7 +40,17 @@ interface VideoPlayerViewProps {
   onPlayNext?: () => void;
 }
 
-type TrayTab = 'none' | 'audio' | 'sub' | 'speed' | 'view' | 'diag';
+type TrayTab = 'none' | 'audio' | 'sub' | 'speed' | 'view' | 'eq' | 'chapters';
+
+const AUDIO_EQ_PRESETS: Array<{ id: AudioEqPreset; label: string }> = [
+  { id: 'off', label: 'Off' },
+  { id: 'bass', label: 'Bass' },
+  { id: 'vocal', label: 'Vocal' },
+  { id: 'treble', label: 'Treble' },
+  { id: 'night', label: 'Night' },
+];
+
+const SUB_COLORS = ['#FFFFFF', '#FFE066', '#67E8F9'];
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 const ASPECTS = ['auto', '16:9', '16:10', '4:3', '21:9', '1:1'];
@@ -46,6 +59,7 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
   mediaInfo,
   state,
   seekStepSeconds,
+  subStyle,
   showDiagnostics,
   onToggleDiagnostics,
   onToggleFullscreen,
@@ -253,6 +267,22 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
                   #{t.id} {t.lang?.toUpperCase() || 'UND'} {t.title ? `· ${t.title}` : ''} {t.codec ? `(${t.codec.toUpperCase()})` : ''}
                 </button>
               ))}
+              <div className="flex items-center gap-1.5 border-l pl-2" style={{ borderColor: 'var(--border-strong)' }}>
+                <span className="text-[10.5px] font-semibold uppercase text-white/75">EQ</span>
+                {AUDIO_EQ_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => void window.ump.setAudioEqPreset(p.id)}
+                    className="rounded-md px-2 py-1 text-[11px] font-medium"
+                    style={{
+                      background: state.audioEqPreset === p.id ? 'var(--accent)' : 'var(--bg-hover)',
+                      color: '#fff',
+                    }}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
               <div className="ml-auto flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 <span>Delay: {state.audioDelay.toFixed(1)}s</span>
                 <button onClick={() => window.ump.setAudioDelay(state.audioDelay - 0.1)} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg-hover)' }}>−0.1</button>
@@ -298,6 +328,41 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
                 <Plus className="h-3 w-3" />
                 Load Subtitle...
               </button>
+              <div className="flex items-center gap-2 border-l pl-2" style={{ borderColor: 'var(--border-strong)' }}>
+                <span className="text-[10.5px] text-white/75">Size</span>
+                <input
+                  type="range"
+                  min={24}
+                  max={72}
+                  value={subStyle.fontSize}
+                  onChange={(e) => void window.ump.setSubtitleStyle({ fontSize: Number(e.target.value) })}
+                  className="ump-slider w-16"
+                />
+                <div className="flex items-center gap-1">
+                  {SUB_COLORS.map((hex) => (
+                    <button
+                      key={hex}
+                      onClick={() => void window.ump.setSubtitleStyle({ color: hex })}
+                      className="h-4 w-4 rounded-full border"
+                      style={{
+                        background: hex,
+                        borderColor: subStyle.color === hex ? '#7c3aed' : 'rgba(255,255,255,0.35)',
+                      }}
+                      title={`Subtitle color ${hex}`}
+                    />
+                  ))}
+                </div>
+                <button
+                  onClick={() => void window.ump.setSubtitleStyle({ bgBox: !subStyle.bgBox })}
+                  className="rounded-md px-2 py-0.5 text-[10.5px] font-medium"
+                  style={{
+                    background: subStyle.bgBox ? 'var(--accent)' : 'var(--bg-hover)',
+                    color: '#fff',
+                  }}
+                >
+                  Box
+                </button>
+              </div>
               <div className="ml-auto flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 <span>Delay: {state.subtitleDelay.toFixed(1)}s</span>
                 <button onClick={() => window.ump.setSubtitleDelay(state.subtitleDelay - 0.5)} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg-hover)' }}>−0.5</button>
@@ -326,6 +391,55 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
                 </button>
               ))}
             </>
+          )}
+
+          {tray === 'eq' && (
+            <div className="flex w-full flex-wrap items-center gap-4">
+              {(['brightness', 'contrast', 'saturation', 'gamma'] as const).map((key) => (
+                <label key={key} className="flex items-center gap-2 text-[11px] capitalize text-white">
+                  <span className="w-16">{key}</span>
+                  <input
+                    type="range"
+                    min={-50}
+                    max={50}
+                    value={state.videoEq[key]}
+                    onChange={(e) => void window.ump.setVideoEq({ [key]: Number(e.target.value) })}
+                    className="ump-slider w-24"
+                  />
+                  <span className="w-7 text-right font-mono tabular-nums text-white/80">
+                    {state.videoEq[key]}
+                  </span>
+                </label>
+              ))}
+              <button
+                onClick={() => void window.ump.setVideoEq({ brightness: 0, contrast: 0, saturation: 0, gamma: 0 })}
+                className="btn-secondary ml-auto rounded-lg px-2.5 py-1 text-[11px] font-medium"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+
+          {tray === 'chapters' && (
+            <div className="flex w-full flex-wrap items-center gap-2">
+              {state.chapters.length === 0 ? (
+                <span className="text-[11.5px] text-white/70">No chapters</span>
+              ) : (
+                state.chapters.map((ch) => (
+                  <button
+                    key={ch.index}
+                    onClick={() => void window.ump.jumpChapter(ch.index)}
+                    className="rounded-lg px-2.5 py-1 text-[11px] font-medium"
+                    style={{
+                      background: state.currentChapter === ch.index ? 'var(--accent)' : 'var(--bg-hover)',
+                      color: '#fff',
+                    }}
+                  >
+                    {ch.title} · {formatTime(ch.time)}
+                  </button>
+                ))
+              )}
+            </div>
           )}
 
           {tray === 'view' && (
@@ -395,11 +509,23 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
             {formatTime(currentTime)}
           </span>
           <div className="relative flex flex-1 items-center">
-            <div className="h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--border-strong)' }}>
+            <div className="relative h-1.5 w-full overflow-hidden rounded-full" style={{ background: 'var(--border-strong)' }}>
               <div
                 className="h-full rounded-full transition-[width] duration-75"
-                style={{ width: `${progress}%`, background: 'var(--accent)' }}
+                style={{ width: `${progress}%`, background: 'linear-gradient(90deg, #7c3aed, #38bdf8)' }}
               />
+              {duration > 0 &&
+                state.chapters.map((ch) => {
+                  const pct = Math.max(0, Math.min(100, (ch.time / duration) * 100));
+                  return (
+                    <span
+                      key={ch.index}
+                      className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white/80"
+                      style={{ left: `${pct}%` }}
+                      title={`${ch.title} (${formatTime(ch.time)})`}
+                    />
+                  );
+                })}
             </div>
             <input
               type="range"
@@ -554,6 +680,30 @@ export const VideoPlayerView: React.FC<VideoPlayerViewProps> = ({
               <Gauge className="h-3.5 w-3.5" />
               <span>{state.speed}x</span>
             </button>
+            <button
+              onClick={() => toggleTray('eq')}
+              className="rounded-lg p-1.5 transition-colors"
+              style={{
+                background: tray === 'eq' ? 'var(--bg-active)' : 'transparent',
+                color: tray === 'eq' ? '#ffffff' : 'var(--text-secondary)',
+              }}
+              title="Video Equalizer (Brightness, Contrast, Saturation, Gamma)"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+            </button>
+            {state.chapters.length > 0 && (
+              <button
+                onClick={() => toggleTray('chapters')}
+                className="rounded-lg p-1.5 transition-colors"
+                style={{
+                  background: tray === 'chapters' ? 'var(--bg-active)' : 'transparent',
+                  color: tray === 'chapters' ? '#ffffff' : 'var(--text-secondary)',
+                }}
+                title="Chapters"
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               onClick={() => toggleTray('view')}
               className="rounded-lg p-1.5 transition-colors"

@@ -9,7 +9,7 @@ export interface FormatEntry {
 }
 
 export const VIDEO_EXTENSIONS = [
-  'mp4', 'mov', 'mkv', 'avi', 'webm', 'wmv', 'flv', 'mpeg', 'mpg',
+  'mp4', 'mov', 'mkv', 'avi', 'divx', 'webm', 'wmv', 'flv', 'mpeg', 'mpg',
   'vob', 'm4v', '3gp', 'ts', 'mts', 'm2ts', 'asf', 'ogv',
 ] as const;
 
@@ -143,6 +143,7 @@ export const FORMAT_CATALOG: FormatEntry[] = [
   { ext: 'mkv', kind: 'video', label: 'Matroska Video', priority: 'hdr', mime: 'video/x-matroska' },
   { ext: 'm4v', kind: 'video', label: 'iTunes / Apple Video', priority: 'iphone' },
   { ext: 'avi', kind: 'video', label: 'AVI Container', priority: 'standard' },
+  { ext: 'divx', kind: 'video', label: 'DivX Video (AVI/MPEG-4)', priority: 'standard' },
   { ext: 'webm', kind: 'video', label: 'WebM (VP8/VP9/AV1)', priority: 'standard' },
   { ext: 'wmv', kind: 'video', label: 'Windows Media Video', priority: 'standard' },
   { ext: 'flv', kind: 'video', label: 'Flash Video', priority: 'standard' },

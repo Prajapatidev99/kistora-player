@@ -40,6 +40,40 @@ export async function clearThumbnailCache(): Promise<{ clearedBytes: number }> {
   return { clearedBytes: total };
 }
 
+export async function enforceThumbnailCacheLimit(maxMB: number): Promise<void> {
+  if (!thumbCacheDir || !fs.existsSync(thumbCacheDir)) return;
+  const maxBytes = Math.max(20, maxMB || 250) * 1024 * 1024;
+  try {
+    const names = await fs.promises.readdir(thumbCacheDir);
+    const entries: Array<{ full: string; size: number; mtimeMs: number }> = [];
+    let total = 0;
+    for (const name of names) {
+      const full = path.join(thumbCacheDir, name);
+      try {
+        const s = await fs.promises.stat(full);
+        entries.push({ full, size: s.size, mtimeMs: s.mtimeMs });
+        total += s.size;
+      } catch {
+        // ignore
+      }
+    }
+    if (total <= maxBytes) return;
+    // Evict oldest thumbnails first (LRU)
+    entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    for (const e of entries) {
+      if (total <= maxBytes * 0.8) break;
+      try {
+        await fs.promises.unlink(e.full);
+        total -= e.size;
+      } catch {
+        // ignore
+      }
+    }
+  } catch {
+    // ignore
+  }
+}
+
 /**
  * Generates small preview thumbnails inside the app's private cache directory (`userData/cache/thumbnails`).
  * Original media files are strictly opened read-only and never modified or accompanied by sidecar copies.
@@ -48,6 +82,7 @@ export async function generateThumbnail(
   inputPath: string,
   settings?: Partial<AppSettings>
 ): Promise<string | null> {
+  if (settings?.incognitoMode) return null;
   if (settings?.thumbnailCacheEnabled === false) return null;
   if (!thumbCacheDir) return null;
 
@@ -144,6 +179,7 @@ export async function generateThumbnail(
     const s = await fs.promises.stat(outPath);
     if (s.size > 100) {
       const data = await fs.promises.readFile(outPath);
+      void enforceThumbnailCacheLimit(settings?.thumbnailCacheLimitMB ?? 250);
       return `data:image/jpeg;base64,${data.toString('base64')}`;
     }
     try {

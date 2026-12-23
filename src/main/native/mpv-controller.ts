@@ -3,7 +3,16 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { BrowserWindow, app, screen } from 'electron';
-import type { AppSettings, MpvTrack, PlaybackState, ViewportRect } from '../../shared/types';
+import type {
+  AppSettings,
+  AudioEqPreset,
+  ChapterInfo,
+  MpvTrack,
+  PlaybackState,
+  SubtitleStyleSettings,
+  VideoEqSettings,
+  ViewportRect,
+} from '../../shared/types';
 import { validateLocalPath } from '../security';
 import { resolveEngines } from './engine-resolver';
 
@@ -71,7 +80,27 @@ function createEmptyState(): PlaybackState {
     audioDelay: 0,
     abLoopA: null,
     abLoopB: null,
+    chapters: [],
+    currentChapter: -1,
+    videoEq: { brightness: 0, contrast: 0, saturation: 0, gamma: 0 },
+    audioEqPreset: 'off',
   };
+}
+
+function audioFilterForPreset(preset: AudioEqPreset): string {
+  switch (preset) {
+    case 'bass':
+      return 'equalizer=f=80:width_type=o:width=1.5:g=6,equalizer=f=180:width_type=o:width=1.5:g=3';
+    case 'vocal':
+      return 'highpass=f=120,equalizer=f=2200:width_type=o:width=2:g=4.5,dynaudnorm=f=150:g=11';
+    case 'treble':
+      return 'equalizer=f=6000:width_type=o:width=2:g=4,equalizer=f=12000:width_type=o:width=2:g=5';
+    case 'night':
+      return 'dynaudnorm=f=120:g=15:p=0.92:m=10';
+    case 'off':
+    default:
+      return '';
+  }
 }
 
 /**
@@ -341,7 +370,6 @@ export class MpvController {
       '--vo=gpu-next',
       `--gpu-api=${this.settings.gpuApi || 'd3d11'}`,
       `--hwdec=${this.settings.hwdec || 'auto-safe'}`,
-      '--hwdec-codecs=all',
       '--audio-pitch-correction=yes',
       '--video-sync=audio',
       '--cache=yes',
@@ -494,6 +522,8 @@ export class MpvController {
       'ab-loop-a',
       'ab-loop-b',
       'eof-reached',
+      'chapter-list',
+      'chapter',
     ];
     for (let i = 0; i < props.length; i++) {
       void this.sendCommand(['observe_property', i + 1, props[i]]).catch(() => {});
@@ -647,6 +677,20 @@ export class MpvController {
       case 'ab-loop-b':
         this.state.abLoopB = typeof data === 'number' ? data : null;
         break;
+      case 'chapter':
+        this.state.currentChapter = typeof data === 'number' ? data : -1;
+        break;
+      case 'chapter-list':
+        if (Array.isArray(data)) {
+          this.state.chapters = (data as Array<Record<string, unknown>>).map((ch, idx) => ({
+            index: idx,
+            title: ch.title ? String(ch.title) : `Chapter ${idx + 1}`,
+            time: typeof ch.time === 'number' ? ch.time : 0,
+          }));
+        } else {
+          this.state.chapters = [];
+        }
+        break;
       case 'track-list':
         if (Array.isArray(data)) {
           this.state.tracks = (data as Array<Record<string, unknown>>).map((t) => ({
@@ -737,6 +781,8 @@ export class MpvController {
     this.state.hwdecCurrent = null;
     this.state.abLoopA = null;
     this.state.abLoopB = null;
+    this.state.chapters = [];
+    this.state.currentChapter = -1;
     this.state.active = true;
     this.state.paused = false;
     this.retriedSoftwareDecode = false;
@@ -758,6 +804,12 @@ export class MpvController {
 
     try {
       await this.setProperty('vid', options.mode === 'audio' ? 'no' : 'auto');
+      await this.setAudioEqPreset(this.settings.audioEqPreset || 'off');
+      await this.setSubtitleStyle({
+        fontSize: this.settings.subFontSize ?? 44,
+        color: this.settings.subColor || '#FFFFFF',
+        bgBox: Boolean(this.settings.subBgBox),
+      });
       await this.sendCommand(['set_property', 'pause', false]);
       await this.sendCommand(['loadfile', filePath, 'replace', -1, loadOpts.join(',')]);
       if (options.mode === 'video') {
@@ -872,6 +924,51 @@ export class MpvController {
     } else {
       await this.setProperty('ab-loop-b', this.state.position);
     }
+  }
+
+  public async setVideoEq(eq: Partial<VideoEqSettings>): Promise<void> {
+    this.state.videoEq = {
+      brightness: eq.brightness ?? this.state.videoEq.brightness,
+      contrast: eq.contrast ?? this.state.videoEq.contrast,
+      saturation: eq.saturation ?? this.state.videoEq.saturation,
+      gamma: eq.gamma ?? this.state.videoEq.gamma,
+    };
+    if (this.isConnected()) {
+      await this.setProperty('brightness', Math.max(-50, Math.min(50, this.state.videoEq.brightness)));
+      await this.setProperty('contrast', Math.max(-50, Math.min(50, this.state.videoEq.contrast)));
+      await this.setProperty('saturation', Math.max(-50, Math.min(50, this.state.videoEq.saturation)));
+      await this.setProperty('gamma', Math.max(-50, Math.min(50, this.state.videoEq.gamma)));
+    }
+    this.markDirty();
+  }
+
+  public async setAudioEqPreset(preset: AudioEqPreset): Promise<void> {
+    this.state.audioEqPreset = preset;
+    if (this.isConnected()) {
+      await this.setProperty('af', audioFilterForPreset(preset));
+    }
+    this.markDirty();
+  }
+
+  public async setSubtitleStyle(style: Partial<SubtitleStyleSettings>): Promise<void> {
+    if (!this.isConnected()) return;
+    if (typeof style.fontSize === 'number') {
+      await this.setProperty('sub-font-size', Math.max(24, Math.min(72, Math.round(style.fontSize))));
+    }
+    if (typeof style.color === 'string' && style.color) {
+      await this.setProperty('sub-color', style.color);
+    }
+    if (typeof style.bgBox === 'boolean') {
+      await this.setProperty('sub-back-color', style.bgBox ? '0.0/0.0/0.0/0.72' : '0.0/0.0/0.0/0.0');
+      await this.setProperty('sub-border-style', style.bgBox ? 'background-box' : 'outline-and-shadow');
+    }
+  }
+
+  public async jumpChapter(index: number): Promise<void> {
+    if (!this.isConnected()) return;
+    if (this.state.chapters.length === 0) return;
+    const clamped = Math.max(0, Math.min(this.state.chapters.length - 1, Math.round(index)));
+    await this.setProperty('chapter', clamped);
   }
 
   public async takeScreenshot(): Promise<{ ok: boolean; path?: string; error?: string }> {

@@ -144,7 +144,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </label>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-6 text-xs">
+          <div className="mt-4 flex flex-wrap gap-6 text-xs text-white">
+            <label className="flex cursor-pointer items-center gap-2">
+              <input
+                type="checkbox"
+                checked={settings.incognitoMode}
+                onChange={(e) => void onUpdate({ incognitoMode: e.target.checked })}
+              />
+              <span className={settings.incognitoMode ? 'font-semibold text-red-400' : ''}>
+                Private / Incognito Mode
+              </span>
+            </label>
             <label className="flex cursor-pointer items-center gap-2">
               <input
                 type="checkbox"
@@ -258,10 +268,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </p>
             <button
               onClick={() => void handleClearCache()}
-              className="mt-3 flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium"
-              style={{ borderColor: 'var(--border-strong)' }}
+              className="btn-secondary mt-3 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
             >
               <Trash2 className="h-3.5 w-3.5" /> Clear Thumbnail Cache
+            </button>
+            <label className="mt-3 flex items-center gap-2 text-[11px] text-white">
+              <span>Max cache (MB):</span>
+              <input
+                type="number"
+                min={20}
+                max={2000}
+                value={settings.thumbnailCacheLimitMB}
+                onChange={(e) => void onUpdate({ thumbnailCacheLimitMB: Math.max(20, Number(e.target.value) || 250) })}
+                className="w-20 rounded-md border px-2 py-1 text-[11px] outline-none"
+                style={{ background: 'var(--bg-elevated)', borderColor: 'var(--border-strong)', color: '#fff' }}
+              />
+            </label>
+            <button
+              onClick={async () => {
+                const res = await window.ump.clearAllAppData();
+                setCacheMsg(`Cleared all app data (${formatBytes(res.clearedBytes)} cache). Original files untouched.`);
+              }}
+              className="mt-3 flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/15 px-3 py-1.5 text-xs font-semibold text-red-300 hover:bg-red-500/25"
+            >
+              <Trash2 className="h-3.5 w-3.5" /> Clear All App Data
             </button>
             {cacheMsg && <div className="mt-2 text-[11px] text-emerald-400">{cacheMsg}</div>}
           </div>

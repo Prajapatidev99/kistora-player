@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  EyeOff,
   FilePlus2,
   FolderPlus,
   Info,
@@ -24,6 +25,8 @@ interface TopBarProps {
   infoOpen: boolean;
   onToggleInfo: () => void;
   hasActiveMedia: boolean;
+  incognitoMode: boolean;
+  onToggleIncognito: () => void;
   maximized: boolean;
   fullscreen: boolean;
 }
@@ -40,6 +43,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   infoOpen,
   onToggleInfo,
   hasActiveMedia,
+  incognitoMode,
+  onToggleIncognito,
   maximized,
   fullscreen,
 }) => {
@@ -94,6 +99,19 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <FilePlus2 className="h-3.5 w-3.5" />
           <span>Open</span>
+        </button>
+
+        <button
+          onClick={onToggleIncognito}
+          className={`btn-transition flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-semibold ${
+            incognitoMode
+              ? 'border border-red-500/40 bg-red-500/20 text-red-300'
+              : 'text-white/80 hover:bg-white/10'
+          }`}
+          title={incognitoMode ? 'Private mode ON (no history or cache saved)' : 'Enable private mode'}
+        >
+          <EyeOff className="h-3.5 w-3.5" />
+          {incognitoMode && <span>Private</span>}
         </button>
 
         <button

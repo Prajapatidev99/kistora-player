@@ -82,7 +82,7 @@ function detectContainerMatchesExtension(ext: string, formatName?: string): bool
   }
   if (e === 'mkv') return fmts.includes('matroska') || fmts.includes('webm');
   if (e === 'webm') return fmts.includes('webm') || fmts.includes('matroska');
-  if (e === 'avi') return fmts.includes('avi');
+  if (e === 'avi' || e === 'divx') return fmts.includes('avi');
   if (e === 'wmv' || e === 'asf' || e === 'wma') return fmts.includes('asf');
   if (e === 'ts' || e === 'mts' || e === 'm2ts') return fmts.includes('mpegts');
   if (e === 'mpeg' || e === 'mpg' || e === 'vob') return fmts.some((f) => f.includes('mpeg'));

@@ -12,7 +12,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { MediaInfo, PlaybackState } from '../../shared/types';
+import type { AudioEqPreset, MediaInfo, PlaybackState } from '../../shared/types';
 import { fileBaseName, formatBitrate, formatTime } from '../utils/format';
 
 interface AudioPlayerViewProps {
@@ -25,6 +25,13 @@ interface AudioPlayerViewProps {
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+const AUDIO_EQ: Array<{ id: AudioEqPreset; label: string }> = [
+  { id: 'off', label: 'Flat' },
+  { id: 'bass', label: 'Bass' },
+  { id: 'vocal', label: 'Vocal' },
+  { id: 'treble', label: 'Treble' },
+  { id: 'night', label: 'Night' },
+];
 
 export const AudioPlayerView: React.FC<AudioPlayerViewProps> = ({
   mediaInfo,
@@ -176,10 +183,27 @@ export const AudioPlayerView: React.FC<AudioPlayerViewProps> = ({
               className="rounded-lg px-2 py-1 text-[11px] font-medium tabular-nums"
               style={{
                 background: Math.abs(state.speed - sp) < 0.01 ? 'var(--accent)' : 'var(--bg-hover)',
-                color: Math.abs(state.speed - sp) < 0.01 ? '#fff' : 'var(--text-secondary)',
+                color: '#fff',
               }}
             >
               {sp}x
+            </button>
+          ))}
+        </div>
+
+        {/* Audio EQ presets */}
+        <div className="mt-3 flex items-center gap-1.5">
+          {AUDIO_EQ.map((eq) => (
+            <button
+              key={eq.id}
+              onClick={() => void window.ump.setAudioEqPreset(eq.id)}
+              className="rounded-lg px-2.5 py-1 text-[11px] font-medium"
+              style={{
+                background: state.audioEqPreset === eq.id ? 'var(--accent)' : 'var(--bg-hover)',
+                color: '#fff',
+              }}
+            >
+              {eq.label}
             </button>
           ))}
         </div>

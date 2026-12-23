@@ -5,17 +5,22 @@ import {
   ALL_MEDIA_EXTENSIONS,
   ALL_MEDIA_SET,
   AUDIO_EXTENSIONS,
+  AUDIO_SET,
   classifyByExtension,
   getExtension,
   IMAGE_EXTENSIONS,
   IMAGE_SET,
   SUBTITLE_EXTENSIONS,
   VIDEO_EXTENSIONS,
+  VIDEO_SET,
 } from '../shared/formats';
 import type {
   AppSettings,
+  AudioEqPreset,
   DiagnosticLogEntry,
   FolderEntry,
+  SubtitleStyleSettings,
+  VideoEqSettings,
   ViewportRect,
 } from '../shared/types';
 import { LocalDatabase } from './db/database';
@@ -83,7 +88,9 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   ipcMain.handle('media:probe', async (_evt, filePath: string) => {
     const settings = db.getSettings();
     const info = await probeMediaFile(filePath, settings);
-    db.upsertMediaInfo(info, false);
+    if (!settings.incognitoMode) {
+      db.upsertMediaInfo(info, false);
+    }
     if (info.probeError) {
       addDiagnostic('warn', 'ffprobe', `${info.fileName}: ${info.probeError}`);
     }
@@ -113,7 +120,7 @@ export function registerIpcHandlers(ctx: IpcContext): void {
       const res = await decodeImageInMemory(filePath, options, settings);
       if (res.error) {
         addDiagnostic('error', 'image-decoder', `${path.basename(filePath)}: ${res.error}`);
-      } else {
+      } else if (!settings.incognitoMode) {
         // Record image as opened
         try {
           const info = await probeMediaFile(filePath, settings);
@@ -140,6 +147,21 @@ export function registerIpcHandlers(ctx: IpcContext): void {
     }
   });
 
+  ipcMain.handle('media:listSiblings', async (_evt, filePath: string, kind: 'video' | 'audio') => {
+    const valid = validateLocalPath(filePath, { mustExist: true, mustBeFile: true });
+    const dir = path.dirname(valid);
+    const set = kind === 'audio' ? AUDIO_SET : VIDEO_SET;
+    try {
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+      return entries
+        .filter((e) => e.isFile() && set.has(getExtension(e.name)))
+        .map((e) => path.join(dir, e.name))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    } catch {
+      return [valid];
+    }
+  });
+
   // Playback via native mpv / libmpv
   ipcMain.handle(
     'player:play',
@@ -147,16 +169,18 @@ export function registerIpcHandlers(ctx: IpcContext): void {
       const valid = validateLocalPath(filePath, { mustExist: true, mustBeFile: true });
       const settings = db.getSettings();
 
-      // Probe & update library (mark opened)
+      // Probe & update library (skipped in Private/Incognito mode)
       const info = await probeMediaFile(valid, settings);
-      db.upsertMediaInfo(info, true);
+      if (!settings.incognitoMode) {
+        db.upsertMediaInfo(info, true);
+      }
 
       const mode =
         options?.mode ||
         (info.detectedKind === 'audio' ? 'audio' : 'video');
 
       let startPos = options?.startPosition;
-      if (startPos == null && settings.rememberPosition) {
+      if (startPos == null && settings.rememberPosition && !settings.incognitoMode) {
         const lastPos = db.getLastPosition(valid);
         if (lastPos > 3 && (!info.duration || lastPos < info.duration - 10)) {
           startPos = lastPos;
@@ -179,7 +203,8 @@ export function registerIpcHandlers(ctx: IpcContext): void {
 
   ipcMain.handle('player:stop', async () => {
     const st = mpv.getState();
-    if (st.filePath && st.position > 0) {
+    const settings = db.getSettings();
+    if (!settings.incognitoMode && st.filePath && st.position > 0) {
       db.updatePlaybackPosition(st.filePath, st.position, st.duration);
     }
     await mpv.stop();
@@ -205,6 +230,20 @@ export function registerIpcHandlers(ctx: IpcContext): void {
   ipcMain.handle('player:setRotation', async (_evt, degrees: number) => mpv.setRotation(Number(degrees)));
   ipcMain.handle('player:setAspectRatio', async (_evt, ratio: string) => mpv.setAspectRatio(String(ratio)));
   ipcMain.handle('player:setAbLoop', async (_evt, point: 'a' | 'b' | 'clear') => mpv.setAbLoop(point));
+  ipcMain.handle('player:setVideoEq', async (_evt, eq: Partial<VideoEqSettings>) => mpv.setVideoEq(eq));
+  ipcMain.handle('player:setAudioEq', async (_evt, preset: AudioEqPreset) => {
+    db.updateSettings({ audioEqPreset: preset });
+    await mpv.setAudioEqPreset(preset);
+  });
+  ipcMain.handle('player:setSubtitleStyle', async (_evt, style: Partial<SubtitleStyleSettings>) => {
+    const patch: Partial<AppSettings> = {};
+    if (typeof style.fontSize === 'number') patch.subFontSize = style.fontSize;
+    if (typeof style.color === 'string') patch.subColor = style.color;
+    if (typeof style.bgBox === 'boolean') patch.subBgBox = style.bgBox;
+    if (Object.keys(patch).length > 0) db.updateSettings(patch);
+    await mpv.setSubtitleStyle(style);
+  });
+  ipcMain.handle('player:jumpChapter', async (_evt, index: number) => mpv.jumpChapter(Number(index)));
   ipcMain.handle('player:screenshot', async () => mpv.takeScreenshot());
   ipcMain.handle('player:updateViewport', async (_evt, rect: ViewportRect) => mpv.updateViewportRect(rect));
   ipcMain.handle('player:setVideoVisible', async (_evt, visible: boolean) => mpv.setVideoWindowVisible(Boolean(visible)));
@@ -351,6 +390,11 @@ export function registerIpcHandlers(ctx: IpcContext): void {
     diagnostics.length = 0;
   });
   ipcMain.handle('cache:clearThumbnails', async () => clearThumbnailCache());
+  ipcMain.handle('app:clearAllData', async () => {
+    db.clearAllData();
+    diagnostics.length = 0;
+    return clearThumbnailCache();
+  });
 
   ipcMain.handle('windows:integrationInfo', async () => {
     const scriptPath = ensureWindowsAssociationScript();

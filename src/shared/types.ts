@@ -168,6 +168,27 @@ export interface MpvTrack {
   fps?: number;
 }
 
+export interface ChapterInfo {
+  index: number;
+  title: string;
+  time: number;
+}
+
+export type AudioEqPreset = 'off' | 'bass' | 'vocal' | 'treble' | 'night';
+
+export interface VideoEqSettings {
+  brightness: number; // -50..50
+  contrast: number;   // -50..50
+  saturation: number; // -50..50
+  gamma: number;      // -50..50
+}
+
+export interface SubtitleStyleSettings {
+  fontSize: number;   // 24..72
+  color: string;      // e.g. '#FFFFFF', '#FFE066', '#67E8F9'
+  bgBox: boolean;
+}
+
 export interface PlaybackState {
   active: boolean;
   mode: 'none' | 'video' | 'audio';
@@ -201,6 +222,10 @@ export interface PlaybackState {
   audioDelay: number;
   abLoopA: number | null;
   abLoopB: number | null;
+  chapters: ChapterInfo[];
+  currentChapter: number;
+  videoEq: VideoEqSettings;
+  audioEqPreset: AudioEqPreset;
   videoStats?: string;
 }
 
@@ -290,6 +315,14 @@ export interface AppSettings {
   customFfmpegPath: string;
   customMpvPath: string;
   customMagickPath: string;
+  // Privacy & Cache safety
+  incognitoMode: boolean;
+  thumbnailCacheLimitMB: number;
+  // Audio EQ & Subtitle styling
+  audioEqPreset: AudioEqPreset;
+  subFontSize: number;
+  subColor: string;
+  subBgBox: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -311,6 +344,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   customFfmpegPath: '',
   customMpvPath: '',
   customMagickPath: '',
+  incognitoMode: false,
+  thumbnailCacheLimitMB: 250,
+  audioEqPreset: 'off',
+  subFontSize: 44,
+  subColor: '#FFFFFF',
+  subBgBox: false,
 };
 
 export interface HashVerificationResult {
@@ -344,6 +383,7 @@ export interface PlayerBridgeAPI {
   // Native image decoding (HEIC, HEIF, ProRAW, DNG, RAW, JXL, TIFF, PSD, etc.)
   decodeImage: (filePath: string, options?: { maxDimension?: number; autoBright?: boolean }) => Promise<DecodedImagePayload>;
   listSiblingImages: (filePath: string) => Promise<string[]>;
+  listSiblingMedia: (filePath: string, kind: 'video' | 'audio') => Promise<string[]>;
 
   // Native video & audio playback (mpv / libmpv)
   playMedia: (filePath: string, options?: { mode: 'video' | 'audio'; startPosition?: number }) => Promise<{ ok: boolean; error?: string }>;
@@ -362,6 +402,10 @@ export interface PlayerBridgeAPI {
   setRotation: (degrees: number) => Promise<void>;
   setAspectRatio: (ratio: string) => Promise<void>;
   setAbLoop: (point: 'a' | 'b' | 'clear') => Promise<void>;
+  setVideoEq: (eq: Partial<VideoEqSettings>) => Promise<void>;
+  setAudioEqPreset: (preset: AudioEqPreset) => Promise<void>;
+  setSubtitleStyle: (style: Partial<SubtitleStyleSettings>) => Promise<void>;
+  jumpChapter: (index: number) => Promise<void>;
   takeScreenshot: () => Promise<{ ok: boolean; path?: string; error?: string }>;
   updateViewportRect: (rect: ViewportRect) => Promise<void>;
   setVideoWindowVisible: (visible: boolean) => Promise<void>;
@@ -400,6 +444,7 @@ export interface PlayerBridgeAPI {
   getDiagnostics: () => Promise<DiagnosticLogEntry[]>;
   clearDiagnostics: () => Promise<void>;
   clearThumbnailCache: () => Promise<{ clearedBytes: number }>;
+  clearAllAppData: () => Promise<{ clearedBytes: number }>;
   getWindowsIntegrationInfo: () => Promise<{
     isPackaged: boolean;
     executablePath: string;

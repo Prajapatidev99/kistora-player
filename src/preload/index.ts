@@ -31,6 +31,7 @@ const api: PlayerBridgeAPI = {
   // Image decoding
   decodeImage: (filePath, options) => ipcRenderer.invoke('image:decode', filePath, options),
   listSiblingImages: (filePath) => ipcRenderer.invoke('image:listSiblings', filePath),
+  listSiblingMedia: (filePath, kind) => ipcRenderer.invoke('media:listSiblings', filePath, kind),
 
   // Playback
   playMedia: (filePath, options) => ipcRenderer.invoke('player:play', filePath, options),
@@ -49,6 +50,10 @@ const api: PlayerBridgeAPI = {
   setRotation: (degrees) => ipcRenderer.invoke('player:setRotation', degrees),
   setAspectRatio: (ratio) => ipcRenderer.invoke('player:setAspectRatio', ratio),
   setAbLoop: (point) => ipcRenderer.invoke('player:setAbLoop', point),
+  setVideoEq: (eq) => ipcRenderer.invoke('player:setVideoEq', eq),
+  setAudioEqPreset: (preset) => ipcRenderer.invoke('player:setAudioEq', preset),
+  setSubtitleStyle: (style) => ipcRenderer.invoke('player:setSubtitleStyle', style),
+  jumpChapter: (index) => ipcRenderer.invoke('player:jumpChapter', index),
   takeScreenshot: () => ipcRenderer.invoke('player:screenshot'),
   updateViewportRect: (rect) => ipcRenderer.invoke('player:updateViewport', rect),
   setVideoWindowVisible: (visible) => ipcRenderer.invoke('player:setVideoVisible', visible),
@@ -87,6 +92,7 @@ const api: PlayerBridgeAPI = {
   getDiagnostics: () => ipcRenderer.invoke('diagnostics:get'),
   clearDiagnostics: () => ipcRenderer.invoke('diagnostics:clear'),
   clearThumbnailCache: () => ipcRenderer.invoke('cache:clearThumbnails'),
+  clearAllAppData: () => ipcRenderer.invoke('app:clearAllData'),
   getWindowsIntegrationInfo: () => ipcRenderer.invoke('windows:integrationInfo'),
 
   // Events

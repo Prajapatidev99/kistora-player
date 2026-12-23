@@ -95,8 +95,16 @@ async function createMainWindow(): Promise<void> {
       if (mainWin && !mainWin.isDestroyed()) {
         mainWin.webContents.send('player:state', state);
       }
-      // Periodically persist playback position in SQLite
-      if (db && state.filePath && state.active && !state.paused && state.position > 2 && Math.floor(state.position) % 5 === 0) {
+      // Periodically persist playback position in SQLite (skipped in Private/Incognito mode)
+      if (
+        db &&
+        !db.getSettings().incognitoMode &&
+        state.filePath &&
+        state.active &&
+        !state.paused &&
+        state.position > 2 &&
+        Math.floor(state.position) % 5 === 0
+      ) {
         db.updatePlaybackPosition(state.filePath, state.position, state.duration);
       }
     },

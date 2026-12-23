@@ -56,6 +56,10 @@ const EMPTY_PLAYBACK: PlaybackState = {
   audioDelay: 0,
   abLoopA: null,
   abLoopB: null,
+  chapters: [],
+  currentChapter: -1,
+  videoEq: { brightness: 0, contrast: 0, saturation: 0, gamma: 0 },
+  audioEqPreset: 'off',
 };
 
 export default function App() {
@@ -147,11 +151,25 @@ export default function App() {
         setActiveImagePath(null);
         setNav('player-audio');
         await window.ump.playMedia(info.filePath, { mode: 'audio' });
+        if (!queueCtx) {
+          const siblings = await window.ump.listSiblingMedia(info.filePath, 'audio');
+          if (siblings.length > 0) {
+            setQueue(siblings);
+            setQueueIndex(Math.max(0, siblings.findIndex((p) => p.toLowerCase() === info.filePath.toLowerCase())));
+          }
+        }
       } else {
         setActiveImagePath(null);
         // Navigate FIRST so VideoPlayerView mounts and reports exact viewport bounds before mpv renders frame 1
         setNav('player-video');
         await window.ump.playMedia(info.filePath, { mode: 'video' });
+        if (!queueCtx) {
+          const siblings = await window.ump.listSiblingMedia(info.filePath, 'video');
+          if (siblings.length > 0) {
+            setQueue(siblings);
+            setQueueIndex(Math.max(0, siblings.findIndex((p) => p.toLowerCase() === info.filePath.toLowerCase())));
+          }
+        }
       }
 
       void refreshLibrary();
@@ -478,6 +496,8 @@ export default function App() {
         infoOpen={infoOpen}
         onToggleInfo={() => setInfoOpen((v) => !v)}
         hasActiveMedia={Boolean(activeMediaInfo)}
+        incognitoMode={settings.incognitoMode}
+        onToggleIncognito={() => void handleUpdateSettings({ incognitoMode: !settings.incognitoMode })}
         maximized={maximized}
         fullscreen={fullscreen}
       />
@@ -642,6 +662,11 @@ export default function App() {
               mediaInfo={activeMediaInfo}
               state={playback}
               seekStepSeconds={settings.seekStepSeconds}
+              subStyle={{
+                fontSize: settings.subFontSize,
+                color: settings.subColor,
+                bgBox: settings.subBgBox,
+              }}
               showDiagnostics={showDiagOverlay}
               onToggleDiagnostics={() => setShowDiagOverlay((v) => !v)}
               onToggleFullscreen={() => void window.ump.toggleFullscreen()}
