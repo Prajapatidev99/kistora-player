@@ -1,5 +1,7 @@
 # Kistora
 
+https://chatgpt.com/share/6b2cb82a-2c34-83ee-8bf3-0ca76beb4812
+
 A modern Windows desktop application for **direct, original-quality** playback and viewing of video, image, RAW, and audio files — built with **Electron, React, TypeScript, Vite, Tailwind CSS, SQLite (`sql.js`), libmpv/mpv, FFmpeg/FFprobe, and ImageMagick Q16-HDRI (with `libheif` + `LibRaw`)**.
 
 > **Core Philosophy:** Open the original file. Decode it directly. Display the best possible original quality. Never force conversion, compression, or re-encoding.
